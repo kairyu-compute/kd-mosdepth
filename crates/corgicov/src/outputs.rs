@@ -456,6 +456,8 @@ struct ActiveRegion {
     start: u32,
     stop: u32,
     name: String,
+    denom: f64,
+    imean_acc: f64,
     stat: DepthStat,
     threshold_counts: Vec<u32>,
     median_stat: Option<CountStat>,
@@ -519,11 +521,18 @@ impl RegionSweep {
             } else {
                 None
             };
+            let denom = if iv.stop > iv.start {
+                (iv.stop - iv.start) as f64
+            } else {
+                0.0
+            };
             self.active.push(ActiveRegion {
                 idx: self.next_idx,
                 start: iv.start,
                 stop: iv.stop,
                 name: iv.name.clone(),
+                denom,
+                imean_acc: 0.0,
                 stat: DepthStat::empty(),
                 threshold_counts: vec![0u32; self.thresholds.len()],
                 median_stat,
@@ -551,8 +560,7 @@ impl RegionSweep {
         } else if reg.start > self.chrom_len || reg.stop <= reg.start {
             0.0
         } else {
-            let denom = (reg.stop - reg.start) as f64;
-            (reg.stat.cum_depth as f64) / denom
+            reg.imean_acc
         };
         reg.computed_val = Some(val);
     }
@@ -644,6 +652,16 @@ impl RegionSweep {
                     let du32 = d.max(0) as u32;
                     reg.stat.add_run(run_len as u64, du32);
 
+                    if !self.use_median && d != 0 && reg.denom > 0.0 {
+                        // Match `mosdepth.nim::imean` per-base f64 accumulation bit-for-bit.
+                        let step = (d as f64) / reg.denom;
+                        let mut acc = reg.imean_acc;
+                        for _ in 0..run_len {
+                            acc += step;
+                        }
+                        reg.imean_acc = acc;
+                    }
+
                     if !self.is_window_mode {
                         region_dist.add_run(d, run_len as i64);
                     }
@@ -693,6 +711,8 @@ impl RegionSweep {
                 start: iv.start,
                 stop: iv.stop,
                 name: iv.name.clone(),
+                denom: 0.0,
+                imean_acc: 0.0,
                 stat: DepthStat::empty(),
                 threshold_counts: vec![0u32; self.thresholds.len()],
                 median_stat: None,
