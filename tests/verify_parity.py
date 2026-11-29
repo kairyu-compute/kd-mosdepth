@@ -261,6 +261,7 @@ def compare_against_mosdepth(
     has_paired: bool,
     chrom_sample: str,
 ) -> None:
+    work_dir.mkdir(parents=True, exist_ok=True)
     print(f"\n=== Strict differential parity vs stock mosdepth ({bam_path.name}) ===")
 
     scenarios: list[tuple[str, list[str], list[str], dict[str, str] | None]] = [
