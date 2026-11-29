@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "CorgiCov: Bounded-Memory Pure-Rust BAM Coverage Engine"
+message: "If you use CorgiCov, please cite both this software and upstream mosdepth."
+type: software
+version: "0.1.0rc1"
+license: MIT
+authors:
+  - name: "Kairyu Bio Contributors"
+repository-code: "https://github.com/kairyu-compute/corgicov"
+references:
+  - type: article
+    title: "mosdepth: quick coverage calculation for genomes and exomes"
+    authors:
+      - family-names: "Pedersen"
+        given-names: "Brent S."
+      - family-names: "Quinlan"
+        given-names: "Aaron R."
+    journal: "Bioinformatics"
+    volume: 34
+    issue: 5
+    start: 867
+    end: 868
+    year: 2018
+    doi: "10.1093/bioinformatics/btx699"

@@ -1,0 +1,10 @@
+/target
+**/*.rs.bk
+*.bed.gz
+*.bed.gz.csi
+*.mosdepth.*.txt
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+tmp_*/

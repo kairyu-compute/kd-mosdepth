@@ -1,0 +1,20 @@
+[package]
+name = "corgicov"
+version = "0.1.0-rc.1"
+edition = "2021"
+license = "MIT"
+description = "CorgiCov: pure-Rust, bounded-memory BAM coverage engine compatible with mosdepth v0.3.15"
+publish = false
+
+[[bin]]
+name = "corgicov"
+path = "src/main.rs"
+
+[lib]
+name = "corgicov"
+path = "src/lib.rs"
+
+[dependencies]
+libdeflater = "1.26"
+memchr = "2.7"
+rayon = "1.12"

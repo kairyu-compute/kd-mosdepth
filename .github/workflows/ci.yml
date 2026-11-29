@@ -1,0 +1,93 @@
+name: Three-Platform Build, Linkage, License, and mosdepth Parity CI
+
+on:
+  push:
+    branches: ["main", "release/*"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            label: macos-arm64
+          - os: ubuntu-24.04-arm
+            label: linux-arm64
+          - os: ubuntu-24.04
+            label: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Install samtools, bedtools, and tabix
+        run: |
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            brew install samtools bedtools htslib
+          else
+            sudo apt-get update
+            sudo apt-get install -y samtools bedtools tabix
+          fi
+
+      - name: Run Rust unit and integration tests
+        run: cargo test --release
+
+      - name: Build release binary
+        run: |
+          cargo build --release
+          ./target/release/corgicov --version
+
+      - name: Verify zero libhts linkage
+        run: |
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            otool -L ./target/release/corgicov
+            ! otool -L ./target/release/corgicov | grep -qi "hts"
+          else
+            ldd ./target/release/corgicov
+            ! ldd ./target/release/corgicov | grep -qi "hts"
+          fi
+
+      - name: Audit Cargo crate licenses (zero copyleft)
+        run: |
+          cargo metadata --format-version 1 | python3 -c '
+          import json, sys
+          meta = json.load(sys.stdin)
+          ws = set(meta["workspace_members"])
+          bad = []
+          for p in meta["packages"]:
+              if p["id"] in ws:
+                  continue
+              lic = p.get("license") or ""
+              for forbidden in ("GPL", "AGPL", "LGPL", "MPL", "CDDL"):
+                  if forbidden in lic.upper():
+                      bad.append((p["name"], p["version"], lic))
+          assert not bad, f"Disallowed crate licenses: {bad}"
+          print(f"Verified {len(meta[\"packages\"]) - len(ws)} permissive external Cargo crates.")
+          '
+
+      - name: Run parity suite (samtools, bedtools, tabix, tiled invariance)
+        if: matrix.label != 'linux-x86_64'
+        run: |
+          python3 tests/verify_parity.py --corgicov ./target/release/corgicov
+
+      - name: Download stock brentp/mosdepth v0.3.15 and run strict 0-diff parity on Linux x86_64
+        if: matrix.label == 'linux-x86_64'
+        run: |
+          curl -fsSL -o ./mosdepth_v0.3.15 https://github.com/brentp/mosdepth/releases/download/v0.3.15/mosdepth
+          echo "8abd890f5ceeddebc10315cfdef5b909713be4fb67610b7d089f4dc25cf0cde2  ./mosdepth_v0.3.15" | sha256sum -c -
+          chmod +x ./mosdepth_v0.3.15
+          ./mosdepth_v0.3.15 --version
+          python3 tests/verify_parity.py \
+            --corgicov ./target/release/corgicov \
+            --mosdepth ./mosdepth_v0.3.15
