@@ -65,15 +65,17 @@ jobs:
           meta = json.load(sys.stdin)
           ws = set(meta["workspace_members"])
           bad = []
+          n_ext = 0
           for p in meta["packages"]:
               if p["id"] in ws:
                   continue
+              n_ext += 1
               lic = p.get("license") or ""
               for forbidden in ("GPL", "AGPL", "LGPL", "MPL", "CDDL"):
                   if forbidden in lic.upper():
                       bad.append((p["name"], p["version"], lic))
           assert not bad, f"Disallowed crate licenses: {bad}"
-          print(f"Verified {len(meta[\"packages\"]) - len(ws)} permissive external Cargo crates.")
+          print(f"Verified {n_ext} permissive external Cargo crates.")
           '
 
       - name: Run parity suite (samtools, bedtools, tabix, tiled invariance)
